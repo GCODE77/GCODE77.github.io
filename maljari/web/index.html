@@ -1,0 +1,154 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>말자리 · 녹음 스크립트</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6d5df6">
+<style>
+:root{color-scheme:light;--bg:#f6f7fb;--card:#fff;--text:#171923;--muted:#687086;--line:#e3e6ef;--acc:#6d5df6;--acc2:#00a6a6;--soft:#efedff}
+[data-theme=dark]{color-scheme:dark;--bg:#10121a;--card:#1a1d29;--text:#f2f3f8;--muted:#a7adbf;--line:#2c3042;--soft:#292445}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-weight:900}
+h1{font-size:19px;margin:0}.sub{color:var(--muted);font-size:12px}.sp{flex:1}
+button,select,input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+button{cursor:pointer}button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}button:hover{filter:brightness(.97)}
+main{max-width:1180px;margin:auto;padding:16px;display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:900px){main{grid-template-columns:1.05fr .95fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 30px #0000000d}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted)}.drop.over{border-color:var(--acc);background:var(--soft)}
+video{width:100%;max-height:320px;background:#000;border-radius:14px;display:none}audio{width:100%}
+canvas{width:100%;height:110px;display:block;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{margin:3px 0}
+.big{font-size:22px;padding:10px 18px;border-radius:999px}
+.seg{padding:11px 12px;border:1px solid var(--line);border-radius:13px;margin:8px 0;line-height:1.65}
+.seg.active{border-color:var(--acc);background:var(--soft)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--acc);font-size:12px;font-weight:700;margin-right:6px}
+.time{color:var(--muted);font-size:12px;margin-right:8px}
+.word{cursor:pointer;border-radius:4px;padding:1px}.word:hover{background:var(--soft)}.word.now{background:var(--acc);color:#fff}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);max-width:min(520px,92vw);width:520px}
+label{display:block;margin:12px 0 5px;color:var(--muted);font-size:13px}dialog input,dialog select{width:100%}
+.small{font-size:12px;color:var(--muted);line-height:1.6}progress{width:100%}
+</style></head><body>
+<header><div class="logo">≋</div><div><h1>말자리 · 녹음 스크립트</h1><div class="sub">파형 · 화자 · 단어 클릭 이동</div></div><div class="sp"></div>
+<select id="theme" aria-label="화면 모드"><option value="system">시스템 모드</option><option value="light">기본(라이트)</option><option value="dark">다크 모드</option></select>
+<button id="settingsBtn">⚙ 환경설정</button></header>
+<main>
+<section class="card">
+<div class="drop" id="drop"><b>녹음·영상 파일을 끌어다 놓으세요</b><br><span class="small">mp3 · wav · m4a · mp4 · avi(브라우저 코덱 지원 시) · 스크립트 txt/srt/vtt/csv/xlsx</span><br><br>
+<button class="primary" id="pickMedia">파일 열기</button> <button id="pickScript">스크립트 넣기</button> <button id="record">● 바로 녹음</button>
+<input type="file" id="mediaFile" accept="audio/*,video/*,.avi,.mkv" hidden><input type="file" id="scriptFile" accept=".txt,.srt,.vtt,.csv,.xlsx,.xls" hidden></div>
+<p id="fileName" class="small">아직 파일이 없습니다.</p>
+<video id="video" controls playsinline></video><audio id="audio" controls></audio>
+<canvas id="wave" width="1000" height="220" aria-label="음량 파형"></canvas>
+<div class="row"><button id="backBig"></button><button id="back"></button><button class="primary big" id="play">▶ 재생</button><button id="fwd"></button><button id="fwdBig"></button>
+<select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select><span id="clock" class="small">0:00 / 0:00</span></div>
+<div class="row"><button id="transcribe">텍스트로 변환(Whisper)</button><button id="bookmark">북마크</button><button id="loopSeg">현재 문장 반복</button></div>
+<progress id="prog" value="0" max="100" hidden></progress><p id="status" class="small"></p>
+<div id="marks" class="row"></div>
+<p class="small">키보드: Space 재생/정지 · ←/→ 이동 · Shift+←/→ 큰 이동 · ,/. 미세 이동 · ↑/↓ 이전·다음 문장</p>
+</section>
+<section class="card">
+<div class="row"><b style="font-size:18px">스크립트</b><div class="sp"></div><input id="search" placeholder="검색" style="max-width:150px"></div>
+<div class="row"><button data-export="txt">TXT</button><button data-export="srt">SRT</button><button data-export="vtt">VTT</button><button id="clip">선택 구간 녹음 추출</button><button id="share">공유</button></div>
+<p class="small">문장 왼쪽 체크 = 부분 추출 대상. 단어를 누르면 그 위치로 이동합니다. 화자 배지를 누르면 이름 변경.</p>
+<div id="segments"><p class="small">스크립트가 없습니다. 변환하거나 기존 스크립트 파일을 넣으세요.</p></div>
+</section></main>
+<dialog id="settings"><h2>환경설정</h2>
+<label>화면 모드</label><select id="theme2"><option value="system">시스템 모드</option><option value="light">기본(라이트)</option><option value="dark">다크 모드</option></select>
+<label>앞뒤 이동(초)</label><input id="seek" type="number" min="1" max="120">
+<label>큰 이동(초)</label><input id="seekBig" type="number" min="1" max="600">
+<label>미세 이동(초)</label><input id="seekFine" type="number" min="0.1" step="0.1" max="30">
+<div class="row" style="margin-top:16px"><button class="primary" id="saveSettings">저장</button><button id="resetSettings">기본값</button><button onclick="settings.close()">닫기</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);let media=$('audio'),segments=[],peaks=[],loop=false,rec=null,chunks=[];
+const cfg=Object.assign({theme:'system',seek:5,big:30,fine:1},JSON.parse(localStorage.maljariCfg||'{}'));
+function applyTheme(){const dark=cfg.theme==='dark'||(cfg.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';$('theme').value=cfg.theme;$('theme2').value=cfg.theme}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+function saveCfg(){localStorage.maljariCfg=JSON.stringify(cfg);applyTheme();labels()}
+function labels(){$('back').textContent=`↩ ${cfg.seek}초`;$('fwd').textContent=`${cfg.seek}초 ↪`;$('backBig').textContent=`↩↩ ${cfg.big}초`;$('fwdBig').textContent=`${cfg.big}초 ↪↪`}
+$('theme').onchange=e=>{cfg.theme=e.target.value;saveCfg()};
+$('settingsBtn').onclick=()=>{$('seek').value=cfg.seek;$('seekBig').value=cfg.big;$('seekFine').value=cfg.fine;applyTheme();$('settings').showModal()};
+$('saveSettings').onclick=()=>{cfg.theme=$('theme2').value;cfg.seek=+$('seek').value||5;cfg.big=+$('seekBig').value||30;cfg.fine=+$('seekFine').value||1;saveCfg();$('settings').close()};
+$('resetSettings').onclick=()=>{Object.assign(cfg,{seek:5,big:30,fine:1});$('seek').value=5;$('seekBig').value=30;$('seekFine').value=1;saveCfg()};
+applyTheme();labels();
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function status(t){$('status').textContent=t}
+async function loadMedia(file){const url=URL.createObjectURL(file);const isV=file.type.startsWith('video')||/\.(mp4|avi|mkv|mov|webm)$/i.test(file.name);
+media=isV?$('video'):$('audio');$('video').style.display=isV?'block':'none';$('audio').style.display=isV?'none':'block';media.src=url;$('fileName').textContent=file.name;bindMedia();makeWave(file)}
+function bindMedia(){media.ontimeupdate=tick;media.onloadedmetadata=tick;media.onplay=()=>$('play').textContent='❚❚ 정지';media.onpause=()=>$('play').textContent='▶ 재생'}
+async function makeWave(file){try{const ctx=new AudioContext(),buf=await ctx.decodeAudioData(await file.arrayBuffer()),d=buf.getChannelData(0),N=220;peaks=[];
+for(let i=0;i<N;i++){let m=0,a=Math.floor(i*d.length/N),b=Math.floor((i+1)*d.length/N);for(let j=a;j<b;j+=Math.max(1,(b-a)/300|0))m=Math.max(m,Math.abs(d[j]));peaks.push(m)}draw()}catch(e){peaks=[];draw();status('파형을 만들 수 없는 코덱입니다. 재생 가능 여부를 확인하세요.')}}
+function draw(){const c=$('wave'),x=c.getContext('2d'),dark=document.documentElement.dataset.theme==='dark';x.clearRect(0,0,c.width,c.height);
+const p=media.duration?media.currentTime/media.duration:0;peaks.forEach((v,i)=>{x.fillStyle=i/peaks.length<=p?'#6d5df6':(dark?'#454b63':'#c9cede');const h=Math.max(4,v*190);x.fillRect(i*c.width/peaks.length,(220-h)/2,3,h)})}
+$('wave').onclick=e=>{if(media.duration){const r=e.target.getBoundingClientRect();media.currentTime=(e.clientX-r.left)/r.width*media.duration;media.play()}};
+function tick(){$('clock').textContent=`${fmt(media.currentTime||0)} / ${fmt(media.duration||0)}`;draw();highlight()}
+function highlight(){let cur=-1;segments.forEach((s,i)=>{if(media.currentTime>=s.start&&media.currentTime<s.end)cur=i});
+document.querySelectorAll('.seg').forEach((el,i)=>{el.classList.toggle('active',i===cur);
+if(i===cur){const s=segments[i],words=el.querySelectorAll('.word'),ratio=(media.currentTime-s.start)/Math.max(.1,s.end-s.start),wi=Math.min(words.length-1,Math.floor(ratio*words.length));
+words.forEach((w,j)=>w.classList.toggle('now',j===wi));if(loop&&media.currentTime>=s.end-.05)media.currentTime=s.start}})}
+function render(){const q=$('search').value.trim();$('segments').innerHTML=segments.length?'':'<p class="small">스크립트가 없습니다.</p>';
+segments.forEach((s,i)=>{if(q&&!(s.text+s.speaker).includes(q))return;const d=document.createElement('div');d.className='seg';
+d.innerHTML=`<input type="checkbox" class="pick" data-i="${i}"> <span class="time">${fmt(s.start)}–${fmt(s.end)}</span><span class="badge" title="이름 변경">${s.speaker||'화자 미지정'}</span>`;
+s.text.split(/(\s+)/).forEach(part=>{if(!part.trim()){d.append(part);return}const w=document.createElement('span');w.className='word';w.textContent=part;
+w.onclick=()=>{const ratio=s.text.indexOf(part)/Math.max(1,s.text.length);media.currentTime=s.start+(s.end-s.start)*ratio;media.play()};d.append(w)});
+d.querySelector('.badge').onclick=()=>{const n=prompt('화자 이름',s.speaker||'');if(n!==null){s.speaker=n;render()}};
+d.ondblclick=()=>{media.currentTime=s.start;media.play()};$('segments').append(d)});highlight()}
+$('search').oninput=render;
+function parseTime(t){if(typeof t==='number')return t>1?t:t*86400;const p=String(t).replace(',','.').split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:+p[0]||0}
+function distribute(rows){const dur=media.duration||rows.length*5,total=rows.reduce((a,r)=>a+Math.max(1,r.text.length),0);let t=0;
+return rows.map(r=>{const len=dur*Math.max(1,r.text.length)/total;const s={start:r.start??t,end:r.end??(t+len),speaker:r.speaker||'',text:r.text};t=s.end;return s})}
+async function loadScript(file){let rows=[];
+if(/\.xlsx?$/i.test(file.name)){if(!window.XLSX)await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs').then(m=>window.XLSX=m);
+const wb=XLSX.read(await file.arrayBuffer()),ws=wb.Sheets[wb.SheetNames[0]],a=XLSX.utils.sheet_to_json(ws,{header:1});
+rows=a.filter(r=>r.length).map(r=>{const nums=r.filter(v=>typeof v==='number'||/^\d+:\d+/.test(v)),texts=r.filter(v=>typeof v==='string'&&v.length>2);
+return{start:nums[0]!=null?parseTime(nums[0]):null,end:nums[1]!=null?parseTime(nums[1]):null,speaker:texts.length>1?texts[0]:'',text:texts[texts.length-1]||''}}).filter(r=>r.text&&!/내용|스크립트|text/i.test(r.text))}
+else{const text=await file.text();
+if(/-->/.test(text)){text.split(/\n\s*\n/).forEach(b=>{const m=b.match(/(\d+:\d+:\d+[,.]\d+)\s*-->\s*(\d+:\d+:\d+[,.]\d+)[\s\S]*?\n([\s\S]+)/);if(m)rows.push({start:parseTime(m[1]),end:parseTime(m[2]),text:m[3].replace(/\n/g,' '),speaker:''})})}
+else rows=text.split(/\n+/).filter(Boolean).map(line=>{const cells=line.split(/[,\t]/);const tm=line.match(/(\d+:\d+(?::\d+)?)/);
+const sp=line.match(/^([^:：]{1,20})[:：]\s*(.+)$/);return{start:tm?parseTime(tm[1]):null,end:null,speaker:sp?sp[1]:'',text:sp?sp[2]:line.replace(/^\d+:\d+(?::\d+)?\s*/,'')}})}
+segments=distribute(rows);render();status(`스크립트 ${segments.length}문장을 녹음에 맞춰 배치했습니다.`)}
+$('pickMedia').onclick=()=>$('mediaFile').click();$('pickScript').onclick=()=>$('scriptFile').click();
+$('mediaFile').onchange=e=>e.target.files[0]&&loadMedia(e.target.files[0]);
+$('scriptFile').onchange=e=>e.target.files[0]&&loadScript(e.target.files[0]);
+;['dragover','dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.toggle('over',ev==='dragover');
+if(ev==='drop')[...e.dataTransfer.files].forEach(f=>/\.(txt|srt|vtt|csv|xlsx?)$/i.test(f.name)?loadScript(f):loadMedia(f))}));
+$('play').onclick=()=>media.paused?media.play():media.pause();
+const seek=s=>media.currentTime=Math.max(0,Math.min(media.duration||1e9,media.currentTime+s));
+$('back').onclick=()=>seek(-cfg.seek);$('fwd').onclick=()=>seek(cfg.seek);$('backBig').onclick=()=>seek(-cfg.big);$('fwdBig').onclick=()=>seek(cfg.big);
+$('speed').onchange=e=>media.playbackRate=+e.target.value;
+$('loopSeg').onclick=()=>{loop=!loop;status(loop?'현재 문장 반복 켜짐':'반복 꺼짐')};
+$('bookmark').onclick=()=>{const b=document.createElement('button');b.textContent='🔖 '+fmt(media.currentTime);const t=media.currentTime;b.onclick=()=>{media.currentTime=t;media.play()};$('marks').append(b)};
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowLeft')seek(e.shiftKey?-cfg.big:-cfg.seek);
+else if(e.key==='ArrowRight')seek(e.shiftKey?cfg.big:cfg.seek);else if(e.key===',')seek(-cfg.fine);else if(e.key==='.')seek(cfg.fine);
+else if(e.key==='ArrowDown'||e.key==='ArrowUp'){const i=segments.findIndex(s=>media.currentTime<s.start);const t=e.key==='ArrowDown'?segments[Math.max(0,i)]:[...segments].reverse().find(s=>s.start<media.currentTime-1);if(t){media.currentTime=t.start;media.play()}}});
+$('record').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();$('record').textContent='● 바로 녹음';return}
+const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);
+rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>loadMedia(new File(chunks,'녹음.webm',{type:rec.mimeType}));rec.start();$('record').textContent='■ 녹음 중지'};
+$('transcribe').onclick=async()=>{if(!media.src)return alert('먼저 파일을 여세요');$('prog').hidden=false;status('Whisper 모델 준비 중… 처음 한 번은 다운로드로 오래 걸릴 수 있습니다.');
+try{const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');env.allowLocalModels=false;
+const asr=await pipeline('automatic-speech-recognition','Xenova/whisper-small',{progress_callback:p=>{if(p.progress)$('prog').value=p.progress}});
+const out=await asr(media.src,{language:'korean',task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
+segments=(out.chunks||[{timestamp:[0,media.duration],text:out.text}]).map(c=>({start:c.timestamp[0]||0,end:c.timestamp[1]||media.duration,speaker:'',text:c.text.trim()}));
+render();status('변환 완료. 화자 배지를 눌러 이름을 지정하세요.')}catch(e){status('변환 실패: '+e.message)}finally{$('prog').hidden=true}};
+function picked(){const idx=[...document.querySelectorAll('.pick:checked')].map(x=>+x.dataset.i);return idx.length?idx.map(i=>segments[i]):segments}
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+const stamp=s=>new Date(s*1000).toISOString().slice(11,19);
+document.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>{const rows=picked(),type=b.dataset.export;let out='';
+if(type==='txt')out=rows.map(s=>`[${fmt(s.start)}] ${s.speaker?s.speaker+': ':''}${s.text}`).join('\n');
+if(type==='srt')out=rows.map((s,i)=>`${i+1}\n${stamp(s.start)},000 --> ${stamp(s.end)},000\n${s.speaker?s.speaker+': ':''}${s.text}\n`).join('\n');
+if(type==='vtt')out='WEBVTT\n\n'+rows.map(s=>`${stamp(s.start)}.000 --> ${stamp(s.end)}.000\n${s.speaker?s.speaker+': ':''}${s.text}\n`).join('\n');
+download('말자리-스크립트.'+type,new Blob([out],{type:'text/plain;charset=utf-8'}))});
+$('share').onclick=async()=>{const text=picked().map(s=>`[${fmt(s.start)}] ${s.speaker?s.speaker+': ':''}${s.text}`).join('\n');
+if(navigator.share)await navigator.share({title:'말자리 스크립트',text});else{await navigator.clipboard.writeText(text);status('스크립트를 복사했습니다.')}};
+$('clip').onclick=async()=>{const rows=picked();if(!rows.length)return;status('선택 구간 추출 중…');
+const buf=await(await fetch(media.src)).arrayBuffer(),ctx=new AudioContext(),audio=await ctx.decodeAudioData(buf);
+const start=Math.min(...rows.map(r=>r.start)),end=Math.max(...rows.map(r=>r.end)),len=Math.floor((end-start)*audio.sampleRate);
+const out=ctx.createBuffer(audio.numberOfChannels,len,audio.sampleRate);
+for(let ch=0;ch<audio.numberOfChannels;ch++)out.copyToChannel(audio.getChannelData(ch).slice(start*audio.sampleRate,end*audio.sampleRate),ch);
+download('말자리-선택구간.wav',new Blob([wav(out)],{type:'audio/wav'}));status('선택 구간 WAV를 저장했습니다.')};
+function wav(buf){const ch=buf.numberOfChannels,len=buf.length*ch*2+44,ab=new ArrayBuffer(len),v=new DataView(ab);let o=0;
+const ws=s=>{for(const c of s)v.setUint8(o++,c.charCodeAt(0))},w32=n=>{v.setUint32(o,n,true);o+=4},w16=n=>{v.setUint16(o,n,true);o+=2};
+ws('RIFF');w32(len-8);ws('WAVEfmt ');w32(16);w16(1);w16(ch);w32(buf.sampleRate);w32(buf.sampleRate*ch*2);w16(ch*2);w16(16);ws('data');w32(len-44);
+for(let i=0;i<buf.length;i++)for(let c=0;c<ch;c++){v.setInt16(o,Math.max(-1,Math.min(1,buf.getChannelData(c)[i]))*32767,true);o+=2}return ab}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(window.launchQueue)launchQueue.setConsumer(async p=>{for(const h of p.files||[]){const f=await h.getFile();/\.(txt|srt|vtt|csv|xlsx?)$/i.test(f.name)?loadScript(f):loadMedia(f)}});
+</script></body></html>

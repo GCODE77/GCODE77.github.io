@@ -1,0 +1,37 @@
+{
+  "name": "말자리 · 녹음 스크립트",
+  "short_name": "말자리",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#10121a",
+  "theme_color": "#6d5df6",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": ".",
+      "accept": {
+        "audio/*": [
+          ".mp3",
+          ".wav",
+          ".m4a"
+        ],
+        "video/*": [
+          ".mp4",
+          ".avi"
+        ],
+        "text/plain": [
+          ".txt",
+          ".srt",
+          ".vtt"
+        ]
+      }
+    }
+  ]
+}

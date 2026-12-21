@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.db
+*.db-*
+*.mp3
+*.wav
+*.m4a
+*.mp4
+*.avi
+.env*

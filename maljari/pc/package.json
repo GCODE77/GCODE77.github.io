@@ -1,0 +1,42 @@
+{
+  "name": "maljari-pc",
+  "version": "1.0.0",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.0"
+  },
+  "build": {
+    "appId": "kr.maljari.pc",
+    "productName": "말자리",
+    "files": [
+      "main.cjs",
+      "../web/**"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "wav",
+          "m4a",
+          "mp4",
+          "avi",
+          "txt",
+          "srt",
+          "vtt",
+          "csv",
+          "xlsx"
+        ],
+        "name": "말자리 파일",
+        "role": "Viewer"
+      }
+    ]
+  }
+}
