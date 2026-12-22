@@ -1,6 +1,6 @@
 {
   "name": "maljari-pc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "main.cjs",
   "private": true,
   "scripts": {
@@ -15,9 +15,10 @@
   },
   "build": {
     "appId": "kr.maljari.pc",
-    "productName": "말자리",
+    "productName": "녹음 스크립트",
     "files": [
       "main.cjs",
+      "preload.cjs",
       "../web/**"
     ],
     "fileAssociations": [
@@ -34,7 +35,7 @@
           "csv",
           "xlsx"
         ],
-        "name": "말자리 파일",
+        "name": "녹음 스크립트 파일",
         "role": "Viewer"
       }
     ]

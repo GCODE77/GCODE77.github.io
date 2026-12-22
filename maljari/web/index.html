@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>말자리 · 녹음 스크립트</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6d5df6">
+<title>녹음 스크립트</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6d5df6">
 <style>
 :root{color-scheme:light;--bg:#f6f7fb;--card:#fff;--text:#171923;--muted:#687086;--line:#e3e6ef;--acc:#6d5df6;--acc2:#00a6a6;--soft:#efedff}
 [data-theme=dark]{color-scheme:dark;--bg:#10121a;--card:#1a1d29;--text:#f2f3f8;--muted:#a7adbf;--line:#2c3042;--soft:#292445}
@@ -25,11 +25,19 @@ canvas{width:100%;height:110px;display:block;cursor:pointer}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);max-width:min(520px,92vw);width:520px}
 label{display:block;margin:12px 0 5px;color:var(--muted);font-size:13px}dialog input,dialog select{width:100%}
 .small{font-size:12px;color:var(--muted);line-height:1.6}progress{width:100%}
+button:disabled{opacity:.45;cursor:not-allowed}
+.batch{grid-column:1/-1}.batchList{list-style:none;margin:10px 0 0;padding:0;max-height:320px;overflow:auto}
+.batchList li{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:11px;margin:6px 0;font-size:13px}
+.batchList .nm{flex:1;word-break:break-all}.batchList .st{white-space:nowrap;color:var(--muted);font-size:12px}
+.batchList li.done{border-color:var(--acc2)}.batchList li.fail{border-color:#e05252}.batchList li.run{background:var(--soft)}
+#updateBanner{grid-column:1/-1;background:var(--soft);border:1px solid var(--acc);border-radius:14px;padding:12px 16px;font-size:14px}
+.chk{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--muted)}
 </style></head><body>
-<header><div class="logo">≋</div><div><h1>말자리 · 녹음 스크립트</h1><div class="sub">파형 · 화자 · 단어 클릭 이동</div></div><div class="sp"></div>
+<header><div class="logo">≋</div><div><h1>녹음 스크립트</h1><div class="sub">파형 · 화자 · 단어 클릭 이동 · <span id="appVer"></span></div></div><div class="sp"></div>
 <select id="theme" aria-label="화면 모드"><option value="system">시스템 모드</option><option value="light">기본(라이트)</option><option value="dark">다크 모드</option></select>
 <button id="settingsBtn">⚙ 환경설정</button></header>
 <main>
+<div id="updateBanner" hidden></div>
 <section class="card">
 <div class="drop" id="drop"><b>녹음·영상 파일을 끌어다 놓으세요</b><br><span class="small">mp3 · wav · m4a · mp4 · avi(브라우저 코덱 지원 시) · 스크립트 txt/srt/vtt/csv/xlsx</span><br><br>
 <button class="primary" id="pickMedia">파일 열기</button> <button id="pickScript">스크립트 넣기</button> <button id="record">● 바로 녹음</button>
@@ -43,6 +51,21 @@ label{display:block;margin:12px 0 5px;color:var(--muted);font-size:13px}dialog i
 <progress id="prog" value="0" max="100" hidden></progress><p id="status" class="small"></p>
 <div id="marks" class="row"></div>
 <p class="small">키보드: Space 재생/정지 · ←/→ 이동 · Shift+←/→ 큰 이동 · ,/. 미세 이동 · ↑/↓ 이전·다음 문장</p>
+</section>
+<section class="card batch" id="batchCard">
+<div class="row"><b style="font-size:18px">📁 폴더 일괄 자동 추출</b><span class="small">폴더를 지정하면 안의 오디오를 찾아 순서대로 스크립트(TXT·SRT)까지 자동으로 만들어 저장합니다.</span></div>
+<div class="row" style="margin-top:8px">
+<button class="primary" id="pickFolder">폴더 지정하고 자동 추출 시작</button>
+<button id="stopBatch" disabled>중지</button>
+<label class="chk"><input type="checkbox" id="batchRecursive" checked> 하위 폴더 포함</label>
+<label class="chk"><input type="checkbox" id="batchSkip" checked> 이미 스크립트 있는 파일 건너뛰기</label>
+<label class="chk">저장 위치 <select id="batchSaveMode"><option value="beside">원본 파일 옆</option><option value="subfolder">스크립트 폴더에 모아 저장</option></select></label>
+<input type="file" id="folderFile" webkitdirectory directory multiple hidden>
+</div>
+<p class="small" id="batchHint">PC 앱에서는 원본 폴더에 바로 저장됩니다. 웹에서는 변환된 TXT·SRT가 다운로드됩니다(여러 개 다운로드를 허용해 주세요). 폴더를 이 창에 끌어다 놓아도 됩니다.</p>
+<progress id="batchProg" value="0" max="100" hidden></progress>
+<p class="small" id="batchSummary"></p>
+<ul class="batchList" id="batchList"></ul>
 </section>
 <section class="card">
 <div class="row"><b style="font-size:18px">스크립트</b><div class="sp"></div><input id="search" placeholder="검색" style="max-width:150px"></div>
@@ -151,4 +174,4 @@ ws('RIFF');w32(len-8);ws('WAVEfmt ');w32(16);w16(1);w16(ch);w32(buf.sampleRate);
 for(let i=0;i<buf.length;i++)for(let c=0;c<ch;c++){v.setInt16(o,Math.max(-1,Math.min(1,buf.getChannelData(c)[i]))*32767,true);o+=2}return ab}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(window.launchQueue)launchQueue.setConsumer(async p=>{for(const h of p.files||[]){const f=await h.getFile();/\.(txt|srt|vtt|csv|xlsx?)$/i.test(f.name)?loadScript(f):loadMedia(f)}});
-</script></body></html>
+</script><script src="batch.js"></script></body></html>

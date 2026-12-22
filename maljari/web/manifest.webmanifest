@@ -1,6 +1,6 @@
 {
-  "name": "말자리 · 녹음 스크립트",
-  "short_name": "말자리",
+  "name": "녹음 스크립트",
+  "short_name": "녹음스크립트",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#10121a",
